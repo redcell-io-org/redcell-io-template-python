@@ -1,0 +1,61 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.14", "3.15"]
+    uses: redcell-io-org/redcell-io-platform-workflows/.github/workflows/ci-python.yml@v1.3
+    with:
+      python-version: ${{ matrix.python-version }}
+      requirements-file: requirements-dev.txt
+      lint-command: ruff check .
+
+  ci-ok:
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: {}
+    timeout-minutes: 5
+    steps:
+      - name: Require every matrix leg to have passed
+        if: needs.test.result != 'success'
+        run: |
+          echo "test matrix did not succeed: ${{ needs.test.result }}"
+          exit 1
+
+  build:
+    # Guarded so the template repository itself never builds or pushes an
+    # image; a repository created from this template has a different
+    # github.repository value and is unaffected.
+    if: github.ref == 'refs/heads/main' && github.repository != 'redcell-io-org/redcell-io-template-python'
+    needs: ci-ok
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    uses: redcell-io-org/redcell-io-platform-workflows/.github/workflows/build-image.yml@v1.3
+
+  promote:
+    # Same guard as build: the template repository never opens a promotion
+    # or onboarding pull request.
+    if: github.ref == 'refs/heads/main' && github.repository != 'redcell-io-org/redcell-io-template-python'
+    needs: build
+    permissions:
+      contents: read
+      packages: read
+    uses: redcell-io-org/redcell-io-platform-workflows/.github/workflows/promote-dev.yml@v1.3
+    with:
+      digest: ${{ needs.build.outputs.digest }}
+      gitops-repo: redcell-io-org/redcell-io-gitops
+    secrets:
+      GITOPS_TOKEN: ${{ secrets.GITOPS_TOKEN }}
