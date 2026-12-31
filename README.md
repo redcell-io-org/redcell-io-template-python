@@ -8,8 +8,8 @@ needs no manual edits to any file.
 
 ## Creating a service from this template
 
-**Preferred:** run `redcell onboard <service>` from the platform's
-control repository's CLI (`cli/`). It creates the repository from this
+**Preferred:** ask the platform team to run its onboarding command
+(`redcell onboard <service>`). It creates the repository from this
 template, turns on the repository's security settings, and reports what
 still needs a human step.
 
@@ -33,20 +33,21 @@ nothing needs filling in after creating a repository from it.
 - Listens on port `8080`.
 - Runs as a non-root user in its container.
 - Serves `GET /healthz`, returning `{"status": "ok"}`.
-- Serves `GET /version`, returning the value of the `APP_VERSION`
-  environment variable (or `"dev"` if it isn't set).
+- Serves `GET /version`, returning `{"version": "<APP_VERSION>"}`
+  (`"dev"` if the `APP_VERSION` environment variable isn't set).
 
 ## What happens after creation
 
 Every push to `main` runs tests, then builds and signs a container
 image, then opens a pull request in the platform's gitops repository.
 
-**The very first build may fail once.** The pipeline needs a
-`GITOPS_TOKEN` secret to open that pull request, and a new repository
-doesn't have it yet. Once the token is available to the repository, the
-next push succeeds and opens the onboarding pull request automatically
-— no manual gitops edit is needed.
+**The first run on `main` may fail once, at the promote step.** Creating
+a repository from this template starts a pipeline run straight away, and
+the promote step needs a `GITOPS_TOKEN` secret that a new repository
+doesn't have yet. Tests and the image build pass. Once the token is
+available, re-run the failed job (or push again): it opens the onboarding
+pull request automatically, with no manual gitops edit.
 
-This repository's own CI only runs its tests; the build and promote
+This repository's own CI only runs lint and tests (Python 3.14 and 3.15); the build and promote
 jobs are switched off here so the template itself never builds or
 publishes an image.
